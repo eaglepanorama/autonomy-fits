@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autonomy Fits</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@400;500&display=swap">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Outfit, system-ui, sans-serif;
+      color: #f4f1e8;
+      background: #071018;
+    }
+    button, select, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .bg {
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(4,10,20,.82) 0%, rgba(4,10,20,.4) 46%, rgba(4,10,20,.12) 100%),
+        url("atmosphere.jpg") center 40% / cover no-repeat;
+      z-index: 0;
+    }
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 20px 16px;
+    }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .mark { margin: 0; letter-spacing: .28em; text-transform: uppercase; font-size: 12px; color: #d6e38a; }
+    h1 { margin: 4px 0 0; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 36px; }
+    .ghost, .panel, .prompt, .bubble-user, .bubble-ai, .bar {
+      background: rgba(7,16,24,.62);
+      border: 1px solid rgba(214,227,138,.22);
+      backdrop-filter: blur(16px);
+    }
+    .ghost, .send, .add, .remove {
+      min-height: 44px;
+      border-radius: 999px;
+    }
+    .ghost { padding: 8px 16px; color: #d6e38a; font-size: 16px; }
+    .panel { margin-top: 16px; border-radius: 20px; padding: 16px; }
+    .grid { display: grid; gap: 8px; margin-top: 12px; }
+    @media (min-width: 640px) {
+      .app { padding: 28px 32px 20px; }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .add { grid-column: 1 / -1; }
+    }
+    input, select, textarea {
+      min-height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(214,227,138,.22);
+      background: rgba(7,16,24,.6);
+      padding: 10px 16px;
+      font-size: 16px;
+      outline: none;
+    }
+    textarea { border-radius: 16px; resize: none; width: 100%; background: transparent; border: 0; }
+    input::placeholder, textarea::placeholder { color: #7d8d78; }
+    .add, .send { background: #d6e38a; color: #071018; font-weight: 500; border: 0; padding: 10px 18px; }
+    .add:disabled, .send:disabled { opacity: .4; }
+    ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 16px; }
+    .meta { color: #b7c3ad; }
+    .remove { background: transparent; color: #f4f1e8; padding: 0 16px; }
+    .log { flex: 1; overflow: auto; padding: 24px 0; display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
+    .lead { font-size: 18px; max-width: 28rem; margin: 8px 0 0; }
+    .prompts { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+    .prompt { text-align: left; border-radius: 20px; padding: 12px 16px; font-size: 16px; }
+    .bubble-user, .bubble-ai { border-radius: 20px; padding: 12px 16px; font-size: 16px; line-height: 1.5; }
+    .bubble-user { margin-left: auto; max-width: 85%; }
+    .bubble-ai { max-width: 92%; }
+    form.composer { max-width: 680px; }
+    .bar { display: flex; align-items: flex-end; gap: 8px; border-radius: 20px; padding: 8px; }
+    .clear { display: block; margin: 8px auto 0; min-height: 44px; background: none; border: 0; color: #f4f1e8; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+  <div class="app">
+    <header>
+      <div>
+        <p class="mark">Autonomy Fits</p>
+        <h1>What are you doing?</h1>
+      </div>
+      <button class="ghost" id="closetToggle" type="button" aria-expanded="false" aria-controls="closet">Closet · 0</button>
+    </header>
+
+    <section class="panel" id="closet" hidden>
+      <p>Add a piece you own.</p>
+      <form class="grid" id="addForm">
+        <input id="name" aria-label="Piece name" placeholder="Oversized coat" required>
+        <input id="color" aria-label="Color" placeholder="Black" required>
+        <select id="kind" aria-label="Type">
+          <option>top</option>
+          <option>bottom</option>
+          <option>outer</option>
+          <option>shoes</option>
+          <option>extra</option>
+        </select>
+        <select id="level" aria-label="How dressed">
+          <option>easy</option>
+          <option>in-between</option>
+          <option>dressed</option>
+        </select>
+        <button class="add" type="submit">Add piece</button>
+      </form>
+      <ul id="list"></ul>
+    </section>
+
+    <div class="log" id="log"></div>
+
+    <form class="composer" id="chat">
+      <div class="bar">
+        <textarea id="msg" rows="1" aria-label="Message" placeholder="Dinner tonight. A bit nervous."></textarea>
+        <button class="send" id="send" type="submit" disabled>Send</button>
+      </div>
+      <button class="clear" id="clear" type="button" hidden>Clear this conversation</button>
+    </form>
+  </div>
+
+  <script>
+    const KEY = "autonomy-fits-html";
+    const starters = [
+      "I have a quiet dinner and I feel a little nervous.",
+      "Rainy afternoon. I want to feel soft, not sloppy.",
+      "I want something that feels like me on a night walk."
+    ];
+    let state = { closet: [], turns: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (saved && Array.isArray(saved.closet) && Array.isArray(saved.turns)) state = saved;
+    } catch (_) {}
+
+    const closetToggle = document.getElementById("closetToggle");
+    const closet = document.getElementById("closet");
+    const list = document.getElementById("list");
+    const log = document.getElementById("log");
+    const msg = document.getElementById("msg");
+    const send = document.getElementById("send");
+    const clearBtn = document.getElementById("clear");
+
+    function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    function reply(text) {
+      if (!state.closet.length) return "Add clothes in Closet first. I can only use pieces you name.";
+      const dressed = /nervous|dinner|date|dressed|work|interview/.test(text.toLowerCase());
+      const want = dressed ? "dressed" : "easy";
+      const score = (p) => p.level === want ? 0 : p.level === "in-between" ? 1 : 2;
+      const wear = [...state.closet].sort((a, b) => score(a) - score(b)).slice(0, 3);
+      return "Wear " + wear.map((p) => p.color + " " + p.name).join(", ") + ".";
+    }
+
+    function renderCloset() {
+      closetToggle.textContent = "Closet · " + state.closet.length;
+      list.innerHTML = "";
+      if (!state.closet.length) {
+        const li = document.createElement("li");
+        li.textContent = "Nothing listed yet.";
+        list.appendChild(li);
+        return;
+      }
+      state.closet.forEach((piece) => {
+        const li = document.createElement("li");
+        const span = document.createElement("span");
+        span.textContent = piece.color + " " + piece.name + " ";
+        const meta = document.createElement("span");
+        meta.className = "meta";
+        meta.textContent = "· " + piece.kind + " · " + piece.level;
+        span.appendChild(meta);
+        const btn = document.createElement("button");
+        btn.className = "remove";
+        btn.type = "button";
+        btn.textContent = "Remove";
+        btn.addEventListener("click", () => {
+          state.closet = state.closet.filter((p) => p.id !== piece.id);
+          save();
+          renderCloset();
+        });
+        li.append(span, btn);
+        list.appendChild(li);
+      });
+    }
+
+    function renderLog() {
+      log.innerHTML = "";
+      clearBtn.hidden = state.turns.length === 0;
+      if (!state.turns.length) {
+        const p = document.createElement("p");
+        p.className = "lead";
+        p.textContent = "Say where you’re going. I’ll name clothes from your closet.";
+        const box = document.createElement("div");
+        box.className = "prompts";
+        starters.forEach((text) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "prompt";
+          b.textContent = text;
+          b.addEventListener("click", () => ask(text));
+          box.appendChild(b);
+        });
+        log.append(p, box);
+        return;
+      }
+      state.turns.forEach((turn) => {
+        const article = document.createElement("article");
+        article.className = turn.role === "user" ? "bubble-user" : "bubble-ai";
+        article.textContent = turn.text;
+        log.appendChild(article);
+      });
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function ask(text) {
+      const content = text.trim();
+      if (!content) return;
+      state.turns.push({ role: "user", text: content });
+      state.turns.push({ role: "assistant", text: reply(content) });
+      msg.value = "";
+      send.disabled = true;
+      save();
+      renderLog();
+    }
+
+    closetToggle.addEventListener("click", () => {
+      const open = closet.hidden;
+      closet.hidden = !open;
+      closetToggle.setAttribute("aria-expanded", String(open));
+    });
+
+    document.getElementById("addForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const color = document.getElementById("color").value.trim();
+      if (!name || !color) return;
+      const kind = document.getElementById("kind").value;
+      const level = document.getElementById("level").value;
+      const id = (name + "-" + kind + "-" + color).toLowerCase();
+      if (!state.closet.some((p) => p.id === id)) {
+        state.closet.push({ id, name, color, kind, level });
+        if (state.closet.length > 40) state.closet = state.closet.slice(0, 40);
+      }
+      document.getElementById("name").value = "";
+      document.getElementById("color").value = "";
+      save();
+      renderCloset();
+    });
+
+    document.getElementById("chat").addEventListener("submit", (event) => {
+      event.preventDefault();
+      ask(msg.value);
+    });
+    msg.addEventListener("input", () => { send.disabled = !msg.value.trim(); });
+    msg.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        ask(msg.value);
+      }
+    });
+    clearBtn.addEventListener("click", () => {
+      state.turns = [];
+      save();
+      renderLog();
+    });
+
+    renderCloset();
+    renderLog();
+  </script>
+</body>
+</html>
